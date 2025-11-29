@@ -1,0 +1,147 @@
+import React, { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { v4 as uuidv4 } from 'uuid';
+
+/* ---------- Types ---------- */
+type Theme = { id: string; name: string; isPremium?: boolean; price?: number };
+type Event = {
+  id: string;
+  hostId: string;
+  name: string;
+  date: string;
+  time: string;
+  location: string;
+  themeId: string;
+  smsReminders?: boolean;
+  rsvpCode: string;
+};
+type RSVP = { id: string; eventId: string; name: string; status: string; comment?: string };
+type Subscription = { hostId: string; plan: 'Free' | 'Premium' };
+
+/* ---------- Demo Data ---------- */
+const themes: Theme[] = [
+  { id: 'default', name: 'Default' },
+  { id: 'elegant', name: 'Elegant', isPremium: true, price: 3 },
+  { id: 'modern', name: 'Modern', isPremium: true, price: 3 },
+];
+
+const DEMO_HOST_ID = 'host_123';
+
+/* ---------- In-Memory Store ---------- */
+const store = {
+  events: [] as Event[],
+  rsvps: [] as RSVP[],
+  subscriptions: [{ hostId: DEMO_HOST_ID, plan: 'Free' as 'Free' | 'Premium' }],
+};
+
+/* ---------- Components ---------- */
+const CreateEventForm = ({ onCreate }: { onCreate: (e: Event) => void }) => {
+  const [name, setName] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [location, setLocation] = useState('');
+  const [themeId, setThemeId] = useState('default');
+  const sub = store.subscriptions.find(s => s.hostId === DEMO_HOST_ID);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const theme = themes.find(t => t.id === themeId);
+    if (theme?.isPremium && sub?.plan === 'Free') {
+      alert(`Premium theme! Upgrade to access ($${theme.price}/month)`);
+      return;
+    }
+    const newEvent: Event = {
+      id: uuidv4(),
+      hostId: DEMO_HOST_ID,
+      name,
+      date,
+      time,
+      location,
+      themeId,
+      rsvpCode: uuidv4().slice(0, 6),
+    };
+    store.events.push(newEvent);
+    onCreate(newEvent);
+    setName(''); setDate(''); setTime(''); setLocation(''); setThemeId('default');
+  };
+
+  return (
+    <form onSubmit={handleSubmit} style={{ border: '1px solid gray', padding: 10, marginBottom: 20 }}>
+      <h3>Create Event</h3>
+      <input placeholder="Event Name" value={name} onChange={e => setName(e.target.value)} /><br/>
+      <input type="date" value={date} onChange={e => setDate(e.target.value)} /><br/>
+      <input type="time" value={time} onChange={e => setTime(e.target.value)} /><br/>
+      <input placeholder="Location" value={location} onChange={e => setLocation(e.target.value)} /><br/>
+      <select value={themeId} onChange={e => setThemeId(e.target.value)}>
+        {themes.map(t => <option key={t.id} value={t.id}>{t.name}{t.isPremium ? ' (Premium)' : ''}</option>)}
+      </select><br/>
+      <button type="submit">Create Event</button>
+    </form>
+  );
+};
+
+const GuestRSVPPage = ({ event }: { event: Event }) => {
+  const [name, setName] = useState('');
+  const [status, setStatus] = useState('Attending');
+  const [comment, setComment] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const newRSVP: RSVP = { id: uuidv4(), eventId: event.id, name, status, comment };
+    store.rsvps.push(newRSVP);
+    alert('RSVP submitted!');
+    setName(''); setComment('');
+  };
+
+  return (
+    <form onSubmit={handleSubmit} style={{ border: '1px solid blue', padding: 10, marginBottom: 20 }}>
+      <h3>RSVP for {event.name}</h3>
+      <input placeholder="Your Name" value={name} onChange={e => setName(e.target.value)} /><br/>
+      <select value={status} onChange={e => setStatus(e.target.value)}>
+        <option>Attending</option><option>Not Attending</option><option>Maybe</option>
+      </select><br/>
+      <input placeholder="Comment (optional)" value={comment} onChange={e => setComment(e.target.value)} /><br/>
+      <button type="submit">Submit RSVP</button>
+    </form>
+  );
+};
+
+const HostDashboard = () => {
+  const [events, setEvents] = useState(store.events);
+
+  return (
+    <div>
+      <CreateEventForm onCreate={e => setEvents([...events, e])} />
+      <h3>Your Events</h3>
+      {events.map(ev => (
+        <div key={ev.id} style={{ border: '1px solid black', padding: 5, marginBottom: 5 }}>
+          <b>{ev.name}</b> ({ev.date} {ev.time}) - RSVP Code: {ev.rsvpCode}<br/>
+          <GuestRSVPPage event={ev} />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const PricingPage = () => (
+  <div style={{ border: '1px solid green', padding: 10, marginBottom: 20 }}>
+    <h3>Upgrade to Premium</h3>
+    <p>$3/month for premium themes</p>
+    <button onClick={() => { store.subscriptions[0].plan = 'Premium'; alert('Upgraded!'); }}>Upgrade</button>
+  </div>
+);
+
+/* ---------- App ---------- */
+const App = () => {
+  return (
+    <div style={{ padding: 20 }}>
+      <h1>RSVP App</h1>
+      <PricingPage />
+      <HostDashboard />
+    </div>
+  );
+};
+
+/* ---------- Render ---------- */
+const container = document.getElementById('root');
+if (container) createRoot(container).render(<App />);
